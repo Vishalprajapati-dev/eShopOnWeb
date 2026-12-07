@@ -1,0 +1,113 @@
+﻿@page "{handler?}"
+@model IndexModel
+@{
+    // Lead the page title with the failure so screen readers announce it after a rejected update.
+    ViewData["Title"] = ViewData.ModelState.IsValid ? "Basket" : "Error: Basket";
+    var focusedFirstError = false;
+}
+<section class="esh-catalog-hero">
+    <div class="container">
+        <img class="esh-catalog-title" src="~/images/main_banner_text.png" />
+    </div>
+</section>
+
+<div class="container">
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-warning" role="alert">@Model.StatusMessage</div>
+    }
+
+    @if (Model.BasketModel.Items.Any())
+    {
+        <form method="post">
+            <article class="esh-basket-titles row">
+                <br />
+                <section class="esh-basket-title col-xs-3">Product</section>
+                <section class="esh-basket-title col-xs-3 hidden-lg-down"></section>
+                <section class="esh-basket-title col-xs-2">Price</section>
+                <section class="esh-basket-title col-xs-2">Quantity</section>
+                <section class="esh-basket-title col-xs-2">Cost</section>
+            </article>
+            <div class="esh-catalog-items row">
+                @* Field errors render next to their inputs; the summary lists one error per invalid line, by product. *@
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                @for (int i = 0; i < Model.BasketModel.Items.Count; i++)
+                {
+                    var item = Model.BasketModel.Items[i];
+                    var quantityId = $"basket-quantity-{item.Id}";
+                    var quantityErrorId = $"{quantityId}-error";
+                    var quantityError = Model.QuantityErrors.GetValueOrDefault(item.Id);
+                    // Move focus to the first invalid line, so its label, state, and message are announced.
+                    var autofocus = quantityError != null && !focusedFirstError;
+                    focusedFirstError |= autofocus;
+                    var quantityValue = Model.PostedQuantities.TryGetValue(item.Id, out var posted) ? posted : item.Quantity.ToString();
+                    <article class="esh-basket-items row">
+                        <div>
+                            <section class="esh-basket-item esh-basket-item--middle col-lg-3 hidden-lg-down">
+                                <img class="esh-basket-image" src="@item.PictureUrl" />
+                            </section>
+                            <section class="esh-basket-item esh-basket-item--middle col-xs-3">@item.ProductName</section>
+                            <section class="esh-basket-item esh-basket-item--middle col-xs-2">$ @item.UnitPrice.ToString("N2")</section>
+                            <section class="esh-basket-item esh-basket-item--middle col-xs-2">
+                                <input type="hidden" name="@("Items[" + i + "].Id")" value="@item.Id" />
+                                <label for="@quantityId" class="sr-only">Quantity for @item.ProductName</label>
+                                <input type="number" id="@quantityId" class="esh-basket-input" min="0" max="@Microsoft.eShopWeb.ApplicationCore.Entities.BasketAggregate.BasketItem.MaxQuantity"
+                                       aria-invalid="@(quantityError != null ? "true" : null)" aria-describedby="@(quantityError != null ? quantityErrorId : null)"
+                                       autofocus="@(autofocus ? "autofocus" : null)"
+                                       name="@("Items[" + i + "].Quantity")" value="@quantityValue" />
+                                @if (quantityError != null)
+                                {
+                                    <span id="@quantityErrorId" class="text-danger">@quantityError</span>
+                                }
+                            </section>
+                            <section class="esh-basket-item esh-basket-item--middle esh-basket-item--mark col-xs-2">$ @Math.Round(item.Quantity * item.UnitPrice, 2).ToString("N2")</section>
+                        </div>
+                        <div class="row">
+
+                        </div>
+                    </article>
+                }
+
+                <div class="container">
+                    <article class="esh-basket-titles esh-basket-titles--clean row">
+                        <section class="esh-basket-title col-xs-10"></section>
+                        <section class="esh-basket-title col-xs-2">Total</section>
+                    </article>
+
+                    <article class="esh-basket-items row">
+                        <section class="esh-basket-item col-xs-10"></section>
+                        <section class="esh-basket-item esh-basket-item--mark col-xs-2">$ @Model.BasketModel.Total().ToString("N2")</section>
+                    </article>
+
+                    <article class="esh-basket-items row">
+                        <section class="esh-basket-item col-xs-7"></section>
+                    </article>
+                </div>
+                <div class="row">
+                    <section class="esh-basket-item col-xs-1">
+                        <a asp-page="/Index" class="btn esh-basket-checkout text-white">[ Continue Shopping ]</a>
+                    </section>
+                    <section class="esh-basket-item col-xs-push-7 col-xs-4">
+
+                        <button class="btn esh-basket-checkout" name="updatebutton" value="" type="submit"
+                                asp-page-handler="Update">
+                            [ Update ]
+                        </button>
+                        <a asp-page="./Checkout" class="btn esh-basket-checkout">[ Checkout ]</a>
+                    </section>
+                </div>
+            </div>
+        </form>
+    }
+    else
+    {
+        <h3 class="esh-catalog-items row">
+            Basket is empty.
+        </h3>
+
+        <section class="esh-basket-item">
+            <a asp-page="/Index" class="btn esh-basket-checkout text-white">[ Continue Shopping ]</a>
+        </section>
+    }
+</div>
